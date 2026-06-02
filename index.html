@@ -28,10 +28,13 @@
       <label>Status</label>
       <select id="status">
         <option value="">Select Status</option>
+        <option value="Form Sent">Form Sent</option>
+        <option value="Pending Member Completion">Pending Member Completion</option>
         <option value="Submitted">Submitted</option>
         <option value="Pending Payment">Pending Payment</option>
         <option value="Paid">Paid</option>
-        <option value="Sent">Sent</option>
+        <option value="Records Being Prepared">Records Being Prepared</option>
+        <option value="Sent to Outside Clinic">Sent to Outside Clinic</option>
         <option value="Completed">Completed</option>
         <option value="Cancelled">Cancelled</option>
       </select>
@@ -59,13 +62,22 @@
         <th>Amount Paid</th>
         <th>Status</th>
         <th>Date Sent</th>
-        <th></th>
+        <th>Actions</th>
       </tr>
     </thead>
+
     <tbody id="reportResults">
       <!-- Results populate here -->
     </tbody>
   </table>
+</div>
+
+<div id="requestModal" class="modal">
+  <div class="modal-content">
+    <span class="close" onclick="closeRequestModal()">&times;</span>
+    <h2>Medical Records Request Details</h2>
+    <div id="requestModalBody"></div>
+  </div>
 </div>
 
 <style>
@@ -181,7 +193,7 @@
   td {
     border: 1px solid #e1e8f0;
     padding: 11px 8px;
-    font-size: 16px;
+    font-size: 15px;
     text-align: left;
     vertical-align: middle;
   }
@@ -189,6 +201,15 @@
   th {
     font-weight: 700;
     background: #fff;
+  }
+
+  a {
+    color: #2f93d1;
+    text-decoration: none;
+  }
+
+  .actions {
+    white-space: nowrap;
   }
 
   .btn-review {
@@ -209,6 +230,63 @@
     padding: 7px 12px;
     cursor: pointer;
   }
+
+  .modal {
+    display: none;
+    position: fixed;
+    z-index: 9999;
+    padding-top: 70px;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  .modal-content {
+    background: white;
+    margin: auto;
+    padding: 28px;
+    border: 1px solid #d9e1ea;
+    width: 760px;
+    max-width: 92%;
+    border-radius: 4px;
+  }
+
+  .modal-content h2 {
+    margin-top: 0;
+  }
+
+  .close {
+    float: right;
+    font-size: 28px;
+    cursor: pointer;
+  }
+
+  .detail-section {
+    border-top: 1px solid #e1e8f0;
+    padding-top: 14px;
+    margin-top: 14px;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    row-gap: 8px;
+    column-gap: 12px;
+  }
+
+  .detail-label {
+    font-weight: bold;
+  }
+
+  .fee-box {
+    background: #f7f9fb;
+    border: 1px solid #d9e1ea;
+    padding: 12px;
+    margin-top: 12px;
+  }
 </style>
 
 <script>
@@ -221,21 +299,39 @@
       status: document.getElementById("status").value
     };
 
-    // Replace this with backend/API call.
     console.log("Run Medical Records Request Report:", filters);
 
+    // Replace this sample data with backend/Hannahware API results.
     const sampleData = [
       {
+        requestId: "MRR-1001",
         dateOfRequest: "06/01/2026 10:24",
+        completedDate: "",
         petName: "Bella",
         petId: "143804",
         memberName: "Trina Nichols-Ryes",
         memberEmail: "trina@example.com",
+        phoneCell: "503-821-9758",
+        phoneHome: "",
+        mailingAddress: "123 Example St, Portland, OR 97201",
         clinicEmail: "records@outsideclinic.com",
+        purpose: "Transfer of care",
+        recordsRequested: [
+          "Vaccination/Deworming Records",
+          "Presenting Complaints",
+          "Medical Notes",
+          "Weights",
+          "Diagnostic Tests & Reports",
+          "Medications",
+          "Physical Exams"
+        ],
+        includeXrays: false,
+        includeUltrasound: false,
         amountDue: "$25.00",
-        amountPaid: "$25.00",
-        status: "Sent",
-        dateSent: "06/01/2026"
+        amountPaid: "$0.00",
+        paymentAuthorized: false,
+        status: "Submitted",
+        dateSent: ""
       }
     ];
 
@@ -247,6 +343,8 @@
     tbody.innerHTML = "";
 
     data.forEach((item, index) => {
+      window.medicalRecordRequests[item.requestId] = item;
+
       const row = document.createElement("tr");
 
       row.innerHTML = `
@@ -255,18 +353,170 @@
         <td>${item.petName} / <a href="#">${item.petId}</a></td>
         <td>${item.memberName}</td>
         <td>${item.memberEmail}</td>
-        <td>${item.clinicEmail}</td>
+        <td>${item.clinicEmail || ""}</td>
         <td>${item.amountDue}</td>
         <td>${item.amountPaid}</td>
         <td>${item.status}</td>
         <td>${item.dateSent || ""}</td>
-        <td>
-          <button class="btn-review">Review Request</button>
-          <button class="btn-send">Send Request Form</button>
+        <td class="actions">
+          <button class="btn-review" onclick="reviewRequest('${item.requestId}')">
+            Review Request
+          </button>
+          <button class="btn-send" onclick="sendRequestForm('${item.requestId}')">
+            Send Request Form
+          </button>
         </td>
       `;
 
       tbody.appendChild(row);
     });
+  }
+
+  window.medicalRecordRequests = {};
+
+  function reviewRequest(requestId) {
+    // In production, pull full request details from backend/Hannahware:
+    // fetch(`/api/medical-records-requests/${requestId}`)
+    //   .then(response => response.json())
+    //   .then(request => showRequestModal(request));
+
+    const request = window.medicalRecordRequests[requestId];
+    showRequestModal(request);
+  }
+
+  function showRequestModal(request) {
+    const modalBody = document.getElementById("requestModalBody");
+
+    modalBody.innerHTML = `
+      <div class="detail-grid">
+        <div class="detail-label">Date of Request:</div>
+        <div>${request.dateOfRequest}</div>
+
+        <div class="detail-label">Status:</div>
+        <div>${request.status}</div>
+
+        <div class="detail-label">Date Sent:</div>
+        <div>${request.dateSent || ""}</div>
+      </div>
+
+      <div class="detail-section">
+        <h3>Member Information</h3>
+        <div class="detail-grid">
+          <div class="detail-label">Member Name:</div>
+          <div>${request.memberName}</div>
+
+          <div class="detail-label">Member Email:</div>
+          <div>${request.memberEmail}</div>
+
+          <div class="detail-label">Cell Phone:</div>
+          <div>${request.phoneCell || ""}</div>
+
+          <div class="detail-label">Home Phone:</div>
+          <div>${request.phoneHome || ""}</div>
+
+          <div class="detail-label">Mailing Address:</div>
+          <div>${request.mailingAddress || ""}</div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h3>Pet Information</h3>
+        <div class="detail-grid">
+          <div class="detail-label">Pet Name:</div>
+          <div>${request.petName}</div>
+
+          <div class="detail-label">Pet ID:</div>
+          <div>${request.petId}</div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h3>Request Information</h3>
+        <div class="detail-grid">
+          <div class="detail-label">Purpose:</div>
+          <div>${request.purpose || ""}</div>
+
+          <div class="detail-label">Outside Clinic Email:</div>
+          <div>${request.clinicEmail || ""}</div>
+
+          <div class="detail-label">Records Requested:</div>
+          <div>
+            <ul>
+              ${request.recordsRequested.map(item => `<li>${item}</li>`).join("")}
+            </ul>
+          </div>
+
+          <div class="detail-label">Actual X-rays:</div>
+          <div>${request.includeXrays ? "Yes - $5 extra" : "No"}</div>
+
+          <div class="detail-label">Actual Ultrasound:</div>
+          <div>${request.includeUltrasound ? "Yes - $5 extra" : "No"}</div>
+        </div>
+      </div>
+
+      <div class="detail-section">
+        <h3>Fees and Payment</h3>
+        <div class="fee-box">
+          <div class="detail-grid">
+            <div class="detail-label">Amount Due:</div>
+            <div>${request.amountDue}</div>
+
+            <div class="detail-label">Amount Paid:</div>
+            <div>${request.amountPaid}</div>
+
+            <div class="detail-label">Payment Authorized:</div>
+            <div>${request.paymentAuthorized ? "Yes" : "No"}</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("requestModal").style.display = "block";
+  }
+
+  function closeRequestModal() {
+    document.getElementById("requestModal").style.display = "none";
+  }
+
+  function sendRequestForm(requestId) {
+    const request = window.medicalRecordRequests[requestId];
+
+    const formPayload = {
+      requestId: request.requestId,
+      dateOfRequest: request.dateOfRequest,
+      memberName: request.memberName,
+      memberEmail: request.memberEmail,
+      phoneCell: request.phoneCell,
+      phoneHome: request.phoneHome,
+      mailingAddress: request.mailingAddress,
+      petName: request.petName,
+      petId: request.petId,
+      purpose: request.purpose,
+      outsideClinicEmail: request.clinicEmail,
+      recordsRequested: request.recordsRequested,
+      includeXrays: request.includeXrays,
+      includeUltrasound: request.includeUltrasound,
+      amountDue: request.amountDue,
+      paymentAuthorizationText:
+        "By clicking I agree, you authorize Hannah Pet Hospital to charge the medical records fee to the payment method on file. To enter a new payment method, click pay now."
+    };
+
+    console.log("Send Medical Records Request Form:", formPayload);
+
+    // In production, this should call the backend endpoint that sends the form.
+    // fetch(`/api/medical-records-requests/${requestId}/send-form`, {
+    //   method: "POST",
+    //   headers: {
+    //     "Content-Type": "application/json"
+    //   },
+    //   body: JSON.stringify(formPayload)
+    // })
+    //   .then(response => response.json())
+    //   .then(result => {
+    //     alert("Medical Records Request Form sent successfully.");
+    //     runReport();
+    //   });
+
+    alert("Medical Records Request Form sent successfully.");
   }
 </script>
